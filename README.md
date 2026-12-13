@@ -1,54 +1,55 @@
 # Bloom Filter Breached-Password Checker
 
-CS 469 project by Peterson Magadia. This repo tests how data structures from outside the course handle real
-cybersecurity tasks:
+CS 469 project by Peterson Magadia. This repo tests three data structures from outside the course on real
+cybersecurity tasks, and compares each with a structure from the course:
 
-- **Bloom filter:** checks passwords against a list of known breached passwords from
-  [Have I Been Pwned](https://haveibeenpwned.com/Passwords), compared with a Python set (hash table).
-- **Binary trie / radix tree:** matches IP addresses to firewall rules by longest prefix, compared with a plain list.
+- **Bloom filter** — checks passwords against known breaches ([Have I Been Pwned](https://haveibeenpwned.com/Passwords)), vs. a hash table.
+- **Trie / radix tree** — matches IP addresses to firewall rules by longest prefix, vs. a list search.
+- **Graph search** — finds an attacker's path through a network, vs. tree traversal.
 
-NIST SP 800-63B-4 says new passwords should be checked against a list of passwords from previous breaches.
-A Bloom filter does that check in a small fraction of the memory a hash table needs, in exchange for a small,
-predictable chance of flagging a safe password.
+NIST SP 800-63B-4 says new passwords should be checked against a list of breached passwords. A Bloom filter does
+that in a small fraction of the memory a hash table needs, in exchange for a small, predictable false-positive rate.
 
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `src/bloom_filter.py` | The Bloom filter: sizing from Bloom's formulas, double hashing (Kirsch & Mitzenmacher, 2008), add and check |
-| `src/collect_hashes.py` | Downloads a random sample of breached password hashes using the Pwned Passwords range service |
-| `src/benchmark.py` | Measures memory, lookup time, false positives, and false negatives for the set and the Bloom filter |
-| `src/plot_results.py` | Draws the charts in `results/` |
-| `src/ip_trie.py` | Firewall rule lookup with a trie, a radix node count, and a scale test against a list |
+| `src/bloom_filter.py` | The Bloom filter: sizing, double hashing (Kirsch & Mitzenmacher, 2008), add and check |
+| `src/collect_hashes.py` | Downloads breached password hashes from the Pwned Passwords range service |
+| `src/benchmark.py` | Measures memory, lookup time, false positives, and false negatives |
+| `src/plot_results.py` | Draws the benchmark charts in `results/` |
+| `src/ip_trie.py` | Firewall rule lookup with a trie, radix node count, and a scale test vs. a list |
+| `src/attack_graph.py` | Attack paths with breadth-first search and Dijkstra's algorithm, plus a patch analysis |
 | `src/check_password.py` | Interactive demo: type a password and see if it is on the breach list |
-| `tests/test_bloom_filter.py` | Tests for sizing, no false negatives, false-positive rate, and hash format |
+| `tests/` | 8 tests: Bloom filter sizing and accuracy, and the two graph searches |
 
 ## How to run
 
 ```
 pip install -r requirements.txt
-python -m unittest discover -s tests -v
-python src/collect_hashes.py      # about 500 requests, under a minute
+python -m unittest discover -s tests -v    # 8 tests
+
+python src/collect_hashes.py      # ~500 requests, under a minute
 python src/benchmark.py           # 1 to 2 minutes
 python src/plot_results.py
 python src/ip_trie.py
+python src/attack_graph.py
 python src/check_password.py
 ```
 
-The `data/` folder is not uploaded because the files are large. `collect_hashes.py` recreates it.
+The `data/` folder is not uploaded because the files are large; `collect_hashes.py` recreates it.
 
-## Results so far (1,000,000 real breached hashes)
+## Key results
 
-| Structure | Memory | False-positive rate (theory) | False negatives | Time per check |
-| --- | --- | --- | --- | --- |
-| Python set (hash table) | 114.55 MB | 0% | 0 | 0.15 µs |
-| Bloom filter, 1% target | 1.20 MB | 1.021% (1.004%) | 0 | 3.17 µs |
-| Bloom filter, 0.1% target | 1.80 MB | 0.096% (0.100%) | 0 | 3.79 µs |
+- **Bloom filter:** at 1,000,000 real breached hashes, 1.20 MB vs. 114.55 MB for a hash table (about 95x less),
+  no false negatives, and a measured false-positive rate within a few hundredths of a percent of theory.
+- **Trie:** firewall lookups stayed near-constant (about 4–13 µs) as rules grew to 10,000, while a list grew to
+  about 2,870 µs.
+- **Attack graph:** breadth-first search and Dijkstra's algorithm found different paths (3 steps/difficulty 14 vs.
+  5 steps/difficulty 8), showing the shortest route is not always the easiest.
 
-The Bloom filter used 64 to 95 times less memory and never missed a breached password. The Python set was faster
-per check because it is built into Python and written in C, while this Bloom filter is plain Python.
+## Privacy and ethics
 
-## Privacy
-
-The range service only receives the first 5 characters of a password's SHA-1 hash, so it never sees the password
-or the full hash. The demo hashes passwords on your own computer and does not save or send them.
+The range service receives only the first 5 characters of a password's SHA-1 hash, so it never sees the password
+or the full hash. The demo hashes passwords locally and never stores or sends them. These structures are dual-use:
+only running them against systems you own or have permission to test is legitimate.
